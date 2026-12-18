@@ -27,7 +27,6 @@ jobs:
       - name: Setup Android SDK (API 35)
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
 
       - name: Install dependencies & build web app
         run: |
