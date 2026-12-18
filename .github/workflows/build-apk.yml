@@ -24,10 +24,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK (API 35)
-        uses: android-actions/setup-android@v3
-        with:
-
       - name: Install dependencies & build web app
         run: |
           npm ci || npm install
