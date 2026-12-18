@@ -44,7 +44,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Launcher Manifest & SDK 35
+      - name: Configure Launcher Manifest & SDK 36
         run: |
           python3 - <<'EOF'
           from pathlib import Path
@@ -76,8 +76,8 @@ jobs:
           if vars_path.exists():
               import re
               vtext = vars_path.read_text(encoding="utf-8")
-              vtext = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 35", vtext)
-              vtext = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 35", vtext)
+              vtext = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 36", vtext)
+              vtext = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 36", vtext)
               vars_path.write_text(vtext, encoding="utf-8")
           EOF
 
