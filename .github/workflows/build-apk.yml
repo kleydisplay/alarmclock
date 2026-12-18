@@ -24,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK (API 35)
+      - name: Setup Android SDK (API 36)
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
@@ -71,7 +71,7 @@ jobs:
 
           manifest_path.write_text(text, encoding="utf-8")
 
-          # 2. Обновляем compileSdk / targetSdk до 35 (если есть variables.gradle)
+          # 2. Обновляем compileSdk / targetSdk до 36 (если есть variables.gradle)
           vars_path = Path("android/variables.gradle")
           if vars_path.exists():
               import re
