@@ -40,16 +40,31 @@ jobs:
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
             npx cap init "AlarmClockLauncher" "com.personal.alarmclock" --web-dir=dist
           fi
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+
+          cfg_path = Path("capacitor.config.json")
+          if cfg_path.exists():
+              cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+              cfg["backgroundColor"] = "#030304"
+              android_cfg = cfg.get("android", {})
+              if isinstance(android_cfg, dict):
+                  android_cfg["backgroundColor"] = "#030304"
+                  cfg["android"] = android_cfg
+              cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+          EOF
           rm -rf android
           npx cap add android
           npx cap sync android
 
-      - name: Configure Launcher Manifest & SDK 36
+      - name: Configure Launcher Manifest, Fullscreen Cutout Styles & SDK 36
         run: |
           python3 - <<'EOF'
+          import re
           from pathlib import Path
 
-          # 1. Патчим AndroidManifest.xml (добавляем HOME, DEFAULT и QUERY_ALL_PACKAGES)
+          # 1. Patch AndroidManifest.xml (HOME launcher, QUERY_ALL_PACKAGES, lockscreen alarm support)
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           text = manifest_path.read_text(encoding="utf-8")
 
@@ -69,12 +84,292 @@ jobs:
               )
               text = text.replace(old_cat, new_cat, 1)
 
+          if 'android:showWhenLocked="true"' not in text:
+              text = text.replace(
+                  'android:name=".MainActivity"',
+                  'android:name=".MainActivity"\n            android:showWhenLocked="true"\n            android:turnScreenOn="true"',
+                  1,
+              )
+
           manifest_path.write_text(text, encoding="utf-8")
 
-          # 2. Обновляем compileSdk / targetSdk до 36 (если есть variables.gradle)
+          # 2. Patch res/values & cutout styles so camera notch & bars are pure #030304 (never white)
+          res_dir = Path("android/app/src/main/res")
+          values_dir = res_dir / "values"
+          values_dir.mkdir(parents=True, exist_ok=True)
+
+          (values_dir / "colors.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <color name="nightwatch_bg">#030304</color>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+
+          existing_styles = ""
+          styles_path = values_dir / "styles.xml"
+          if styles_path.exists():
+              existing_styles = styles_path.read_text(encoding="utf-8")
+
+          has_splash_theme = "Theme.SplashScreen" in existing_styles
+          launch_parent = "Theme.SplashScreen" if has_splash_theme else "Base.AppTheme.NoActionBar"
+          splash_items = ""
+          if has_splash_theme:
+              splash_items = (
+                  '        <item name="windowSplashScreenBackground">@color/nightwatch_bg</item>\n'
+                  '        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\n'
+              )
+
+          styles_path.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">\n'
+              '        <item name="android:windowBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:colorBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:windowFullscreen">true</item>\n'
+              '        <item name="android:windowNoTitle">true</item>\n'
+              '        <item name="android:windowActionBar">false</item>\n'
+              '        <item name="android:statusBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:navigationBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:windowDrawsSystemBarBackgrounds">true</item>\n'
+              '    </style>\n\n'
+              '    <style name="Base.AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">\n'
+              '        <item name="android:windowBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:colorBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:windowFullscreen">true</item>\n'
+              '        <item name="android:windowNoTitle">true</item>\n'
+              '        <item name="android:windowActionBar">false</item>\n'
+              '        <item name="android:statusBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:navigationBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:windowDrawsSystemBarBackgrounds">true</item>\n'
+              '    </style>\n\n'
+              '    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar" />\n\n'
+              f'    <style name="Base.AppTheme.NoActionBarLaunch" parent="{launch_parent}">\n'
+              '        <item name="android:windowBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:colorBackground">@color/nightwatch_bg</item>\n'
+              '        <item name="android:windowFullscreen">true</item>\n'
+              '        <item name="android:statusBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:navigationBarColor">@android:color/transparent</item>\n'
+              '        <item name="android:windowDrawsSystemBarBackgrounds">true</item>\n'
+              f'{splash_items}'
+              '    </style>\n\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch" />\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+
+          night_styles = res_dir / "values-night" / "styles.xml"
+          if night_styles.exists():
+              night_styles.unlink()
+
+          values_v28 = res_dir / "values-v28"
+          values_v28.mkdir(parents=True, exist_ok=True)
+          (values_v28 / "styles.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+              '    </style>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+
+          values_v29 = res_dir / "values-v29"
+          values_v29.mkdir(parents=True, exist_ok=True)
+          (values_v29 / "styles.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+              '        <item name="android:enforceStatusBarContrast">false</item>\n'
+              '        <item name="android:enforceNavigationBarContrast">false</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+              '        <item name="android:enforceStatusBarContrast">false</item>\n'
+              '        <item name="android:enforceNavigationBarContrast">false</item>\n'
+              '    </style>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+
+          values_v30 = res_dir / "values-v30"
+          values_v30.mkdir(parents=True, exist_ok=True)
+          (values_v30 / "styles.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">always</item>\n'
+              '        <item name="android:enforceStatusBarContrast">false</item>\n'
+              '        <item name="android:enforceNavigationBarContrast">false</item>\n'
+              '    </style>\n'
+              '    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch">\n'
+              '        <item name="android:windowLayoutInDisplayCutoutMode">always</item>\n'
+              '        <item name="android:enforceStatusBarContrast">false</item>\n'
+              '        <item name="android:enforceNavigationBarContrast">false</item>\n'
+              '    </style>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+
+          # 3. Patch MainActivity.java for sticky immersive fullscreen, cutout edge-to-edge, & JS bridge
+          main_activities = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          for ma_path in main_activities:
+              orig = ma_path.read_text(encoding="utf-8")
+              pkg_match = re.search(r"package\s+([^;]+);", orig)
+              pkg_name = pkg_match.group(1).strip() if pkg_match else "com.personal.alarmclock"
+              ma_code = f"""package {pkg_name};
+
+          import android.graphics.Color;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import androidx.core.view.WindowCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {{
+              private volatile boolean immersiveFullscreen = true;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  configureImmersiveWindow();
+                  if (getBridge() != null && getBridge().getWebView() != null) {{
+                      WebView webView = getBridge().getWebView();
+                      webView.setBackgroundColor(Color.parseColor("#030304"));
+                      webView.addJavascriptInterface(new NightWatchBridge(), "NightWatchNative");
+                  }}
+                  getWindow().getDecorView().post(this::applySystemBarsVisibility);
+              }}
+
+              @Override
+              public void onResume() {{
+                  super.onResume();
+                  configureImmersiveWindow();
+                  getWindow().getDecorView().post(this::applySystemBarsVisibility);
+              }}
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {{
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {{
+                      applySystemBarsVisibility();
+                  }}
+              }}
+
+              private void configureImmersiveWindow() {{
+                  Window window = getWindow();
+                  window.addFlags(
+                      WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                      | WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+                  );
+                  window.clearFlags(
+                      WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                      | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+                  );
+                  window.getDecorView().setBackgroundColor(Color.parseColor("#030304"));
+                  window.setStatusBarColor(Color.TRANSPARENT);
+                  window.setNavigationBarColor(Color.TRANSPARENT);
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {{
+                      window.setStatusBarContrastEnforced(false);
+                      window.setNavigationBarContrastEnforced(false);
+                  }}
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {{
+                      WindowManager.LayoutParams lp = window.getAttributes();
+                      lp.layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                      window.setAttributes(lp);
+                  }} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {{
+                      WindowManager.LayoutParams lp = window.getAttributes();
+                      lp.layoutInDisplayCutoutMode =
+                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      window.setAttributes(lp);
+                  }}
+
+                  WindowCompat.setDecorFitsSystemWindows(window, false);
+                  applySystemBarsVisibility();
+              }}
+
+              @SuppressWarnings("deprecation")
+              private void applySystemBarsVisibility() {{
+                  Window window = getWindow();
+                  WindowCompat.setDecorFitsSystemWindows(window, false);
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {{
+                      WindowInsetsController controller = window.getInsetsController();
+                      if (controller != null) {{
+                          if (immersiveFullscreen) {{
+                              controller.hide(
+                                  WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars()
+                              );
+                              controller.setSystemBarsBehavior(
+                                  WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                              );
+                          }} else {{
+                              controller.show(
+                                  WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars()
+                              );
+                          }}
+                      }}
+                  }} else {{
+                      View decorView = window.getDecorView();
+                      if (immersiveFullscreen) {{
+                          decorView.setSystemUiVisibility(
+                              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                              | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                              | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                              | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          );
+                      }} else {{
+                          decorView.setSystemUiVisibility(
+                              View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                          );
+                      }}
+                  }}
+              }}
+
+              private final class NightWatchBridge {{
+                  @JavascriptInterface
+                  public boolean isFullscreen() {{
+                      return immersiveFullscreen;
+                  }}
+
+                  @JavascriptInterface
+                  public boolean setFullscreen(final boolean enabled) {{
+                      immersiveFullscreen = enabled;
+                      runOnUiThread(() -> applySystemBarsVisibility());
+                      return immersiveFullscreen;
+                  }}
+
+                  @JavascriptInterface
+                  public boolean toggleFullscreen() {{
+                      immersiveFullscreen = !immersiveFullscreen;
+                      runOnUiThread(() -> applySystemBarsVisibility());
+                      return immersiveFullscreen;
+                  }}
+              }}
+          }}
+          """
+              ma_path.write_text(ma_code, encoding="utf-8")
+
+          # 4. Update compileSdk / targetSdk to 36 (if variables.gradle exists)
           vars_path = Path("android/variables.gradle")
           if vars_path.exists():
-              import re
               vtext = vars_path.read_text(encoding="utf-8")
               vtext = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 36", vtext)
               vtext = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 36", vtext)

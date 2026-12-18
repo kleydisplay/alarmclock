@@ -26,6 +26,18 @@ import {
   scanSavedDirectoryHandle,
 } from './utils/videoStorage';
 
+interface NightWatchNativeBridge {
+  isFullscreen?: () => boolean;
+  setFullscreen?: (enabled: boolean) => boolean;
+  toggleFullscreen?: () => boolean;
+}
+
+declare global {
+  interface Window {
+    NightWatchNative?: NightWatchNativeBridge;
+  }
+}
+
 export default function App() {
   const [now, setNow] = useState<Date>(() => new Date());
   const [alarms, setAlarms] = useState<AlarmItem[]>(() => loadAlarms());
@@ -40,6 +52,8 @@ export default function App() {
 
   const [isScanning, setIsScanning] = useState(false);
   const [storageMessage, setStorageMessage] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenMessage, setFullscreenMessage] = useState<string | null>(null);
 
   const lastTriggeredMinuteRef = useRef<string>('');
   const activeVideoUrlRef = useRef<string | null>(null);
@@ -141,27 +155,82 @@ export default function App() {
     }
   }, [now, alarms, ringing, snoozedUntil, snoozedAlarm, triggerRinging]);
 
-  const enterImmersiveFullscreen = useCallback(async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      }
-    } catch {
+  const syncFullscreenState = useCallback(() => {
+    if (window.NightWatchNative?.isFullscreen) {
       try {
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen();
-        }
+        setIsFullscreen(Boolean(window.NightWatchNative.isFullscreen()));
+        return;
       } catch {
-        // Ignore if browser blocks fullscreen
+        // Fall through to DOM fullscreen check
       }
     }
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    setIsFullscreen(Boolean(document.fullscreenElement || doc.webkitFullscreenElement));
   }, []);
+
+  useEffect(() => {
+    syncFullscreenState();
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    window.addEventListener('focus', syncFullscreenState);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreenState);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreenState);
+      window.removeEventListener('focus', syncFullscreenState);
+    };
+  }, [syncFullscreenState]);
+
+  const enterImmersiveFullscreen = useCallback(async () => {
+    if (window.NightWatchNative?.setFullscreen) {
+      try {
+        const active = Boolean(window.NightWatchNative.setFullscreen(true));
+        setIsFullscreen(active);
+        return true;
+      } catch {
+        // Continue to DOM fallback
+      }
+    }
+
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      setIsFullscreen(true);
+      return true;
+    }
+
+    const root = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    try {
+      await root.requestFullscreen({ navigationUI: 'hide' });
+      setIsFullscreen(true);
+      return true;
+    } catch {
+      try {
+        await root.requestFullscreen();
+        setIsFullscreen(true);
+        return true;
+      } catch {
+        try {
+          if (typeof root.webkitRequestFullscreen === 'function') {
+            await Promise.resolve(root.webkitRequestFullscreen());
+            syncFullscreenState();
+            return Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+          }
+        } catch {
+          // Ignore if browser blocks fullscreen
+        }
+      }
+    }
+    return false;
+  }, [syncFullscreenState]);
 
   const handleOpenSettings = () => {
     unlockAudioContext();
     if (settings.keepScreenAwake) {
       requestWakeLock();
     }
+    setFullscreenMessage(null);
     enterImmersiveFullscreen();
     setSettingsOpen(true);
   };
@@ -307,14 +376,51 @@ export default function App() {
   };
 
   const handleRequestFullscreen = async () => {
+    setFullscreenMessage(null);
+
+    if (window.NightWatchNative?.toggleFullscreen) {
+      try {
+        const active = Boolean(window.NightWatchNative.toggleFullscreen());
+        setIsFullscreen(active);
+        setFullscreenMessage(
+          active
+            ? 'Fullscreen immersive mode enabled (status and navigation bars hidden).'
+            : 'System bars visible. Tap again to hide them.'
+        );
+        return;
+      } catch {
+        // Fall through to DOM fullscreen API
+      }
+    }
+
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+
     try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      if (document.fullscreenElement || doc.webkitFullscreenElement) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (typeof doc.webkitExitFullscreen === 'function') {
+          await Promise.resolve(doc.webkitExitFullscreen());
+        }
+        setIsFullscreen(false);
+        setFullscreenMessage('Exited fullscreen mode.');
       } else {
-        await document.exitFullscreen();
+        const entered = await enterImmersiveFullscreen();
+        if (entered) {
+          setFullscreenMessage('Fullscreen clock mode active.');
+        } else {
+          setFullscreenMessage(
+            'Browser view blocked fullscreen. Open directly in Chrome or install as the Android Launcher APK.'
+          );
+        }
       }
     } catch {
-      // Ignore fullscreen rejection if unsupported on iOS Safari
+      setFullscreenMessage(
+        'Browser view blocked fullscreen. Open directly in Chrome or install as the Android Launcher APK.'
+      );
     }
   };
 
@@ -338,7 +444,10 @@ export default function App() {
           wakeLockSupported={wakeLockSupported}
           isScanning={isScanning}
           storageMessage={storageMessage}
+          isFullscreen={isFullscreen}
+          fullscreenMessage={fullscreenMessage}
           onClose={() => {
+            setFullscreenMessage(null);
             enterImmersiveFullscreen();
             setSettingsOpen(false);
           }}

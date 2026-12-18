@@ -80,10 +80,14 @@ class LauncherClockActivity : Activity() {
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+        window.decorView.setBackgroundColor(0xFF030304.toInt())
 
         val clock = TextClock(this).apply {
             format12Hour = null
@@ -310,9 +314,11 @@ class InstalledAppsActivity : Activity() {
     }
 }`;
 
-export const AndroidLauncherGuide: React.FC<{ onRequestFullscreen: () => void }> = ({
-  onRequestFullscreen,
-}) => {
+export const AndroidLauncherGuide: React.FC<{
+  isFullscreen: boolean;
+  fullscreenMessage: string | null;
+  onRequestFullscreen: () => void;
+}> = ({ isFullscreen, fullscreenMessage, onRequestFullscreen }) => {
   const [activeFile, setActiveFile] = useState<'manifest' | 'launcher' | 'alarm'>('manifest');
   const [copied, setCopied] = useState(false);
 
@@ -370,10 +376,16 @@ export const AndroidLauncherGuide: React.FC<{ onRequestFullscreen: () => void }>
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800 whitespace-nowrap"
             >
               <Smartphone className="h-4 w-4" />
-              <span>Enter Fullscreen</span>
+              <span>{isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
             </button>
           </div>
         </div>
+
+        {fullscreenMessage && (
+          <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+            {fullscreenMessage}
+          </p>
+        )}
 
         <ol className="mt-5 grid gap-3 border-t border-zinc-800/80 pt-5 text-sm text-zinc-300 sm:grid-cols-3">
           <li className="space-y-1">

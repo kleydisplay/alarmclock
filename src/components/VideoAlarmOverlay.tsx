@@ -194,7 +194,7 @@ export const VideoAlarmOverlay: React.FC<VideoAlarmOverlayProps> = ({
       />
 
       {/* Top Time & Alarm Info (translucent over video) */}
-      <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center opacity-85 sm:pt-14">
+      <div className="relative z-10 flex flex-col items-center px-6 pt-[max(2.5rem,env(safe-area-inset-top))] text-center opacity-85 sm:pt-[max(3.5rem,env(safe-area-inset-top))]">
         <div className="flex items-baseline gap-2">
           <span className="font-clock text-[clamp(4rem,14vw,7.5rem)] font-bold leading-none tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
             {main}
@@ -235,7 +235,7 @@ export const VideoAlarmOverlay: React.FC<VideoAlarmOverlayProps> = ({
       </div>
 
       {/* Bottom Natural Thumb-Zone Controls (85% transparent fill over video) */}
-      <div className="relative z-10 mx-auto w-full max-w-2xl px-5 pb-8 sm:pb-12">
+      <div className="relative z-10 mx-auto w-full max-w-2xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] sm:pb-[max(3rem,env(safe-area-inset-bottom))]">
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           <button
             type="button"

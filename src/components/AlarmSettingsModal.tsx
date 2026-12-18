@@ -6,6 +6,7 @@ import {
   HardDrive,
   LayoutGrid,
   Maximize2,
+  Minimize2,
   Play,
   Plus,
   RefreshCw,
@@ -47,6 +48,8 @@ interface AlarmSettingsModalProps {
   wakeLockSupported: boolean;
   isScanning: boolean;
   storageMessage: string | null;
+  isFullscreen: boolean;
+  fullscreenMessage: string | null;
   onClose: () => void;
   onUpdateAlarms: (alarms: AlarmItem[]) => void;
   onUpdateSettings: (settings: ClockSettings) => void;
@@ -70,6 +73,8 @@ export const AlarmSettingsModal: React.FC<AlarmSettingsModalProps> = ({
   wakeLockSupported,
   isScanning,
   storageMessage,
+  isFullscreen,
+  fullscreenMessage,
   onClose,
   onUpdateAlarms,
   onUpdateSettings,
@@ -165,7 +170,7 @@ export const AlarmSettingsModal: React.FC<AlarmSettingsModalProps> = ({
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-[#08080A] text-zinc-100">
       {/* Compact Top App Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-[#08080A]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-[#08080A]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
           <button
             type="button"
@@ -838,21 +843,40 @@ export const AlarmSettingsModal: React.FC<AlarmSettingsModalProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onRequestFullscreen}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
-                >
-                  <Maximize2 className="h-4 w-4" />
-                  <span>Enter Fullscreen Clock Mode</span>
-                </button>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={onRequestFullscreen}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-4 w-4 text-amber-400" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                    <span>
+                      {isFullscreen
+                        ? 'Exit Fullscreen Clock Mode'
+                        : 'Enter Fullscreen Clock Mode'}
+                    </span>
+                  </button>
+                  {fullscreenMessage && (
+                    <p className="text-xs leading-relaxed text-zinc-400">
+                      {fullscreenMessage}
+                    </p>
+                  )}
+                </div>
               </section>
             </div>
           )}
 
           {/* TAB 4: ANDROID LAUNCHER */}
           {activeTab === 'launcher' && (
-            <AndroidLauncherGuide onRequestFullscreen={onRequestFullscreen} />
+            <AndroidLauncherGuide
+              isFullscreen={isFullscreen}
+              fullscreenMessage={fullscreenMessage}
+              onRequestFullscreen={onRequestFullscreen}
+            />
           )}
         </div>
       </div>
