@@ -1,0 +1,95 @@
+name: Build Android Launcher APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java (JDK 21)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK (API 35)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install dependencies & build web app
+        run: |
+          npm install
+          npm run build
+
+      - name: Setup Capacitor & generate Android project
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            npx cap init "AlarmClockLauncher" "com.personal.alarmclock" --web-dir=dist
+          fi
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Launcher Manifest & SDK 35
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          # 1. Патчим AndroidManifest.xml (добавляем HOME, DEFAULT и QUERY_ALL_PACKAGES)
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest_path.read_text(encoding="utf-8")
+
+          if "android.permission.QUERY_ALL_PACKAGES" not in text:
+              text = text.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />\n\n    <application',
+                  1,
+              )
+
+          if "android.intent.category.HOME" not in text:
+              old_cat = '<category android:name="android.intent.category.LAUNCHER" />'
+              new_cat = (
+                  '<category android:name="android.intent.category.LAUNCHER" />\n'
+                  '                <category android:name="android.intent.category.HOME" />\n'
+                  '                <category android:name="android.intent.category.DEFAULT" />'
+              )
+              text = text.replace(old_cat, new_cat, 1)
+
+          manifest_path.write_text(text, encoding="utf-8")
+
+          # 2. Обновляем compileSdk / targetSdk до 35 (если есть variables.gradle)
+          vars_path = Path("android/variables.gradle")
+          if vars_path.exists():
+              import re
+              vtext = vars_path.read_text(encoding="utf-8")
+              vtext = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 35", vtext)
+              vtext = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 35", vtext)
+              vars_path.write_text(vtext, encoding="utf-8")
+          EOF
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
