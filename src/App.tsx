@@ -141,11 +141,28 @@ export default function App() {
     }
   }, [now, alarms, ringing, snoozedUntil, snoozedAlarm, triggerRinging]);
 
+  const enterImmersiveFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch {
+        // Ignore if browser blocks fullscreen
+      }
+    }
+  }, []);
+
   const handleOpenSettings = () => {
     unlockAudioContext();
     if (settings.keepScreenAwake) {
       requestWakeLock();
     }
+    enterImmersiveFullscreen();
     setSettingsOpen(true);
   };
 
@@ -292,7 +309,7 @@ export default function App() {
   const handleRequestFullscreen = async () => {
     try {
       if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
       } else {
         await document.exitFullscreen();
       }
@@ -321,7 +338,10 @@ export default function App() {
           wakeLockSupported={wakeLockSupported}
           isScanning={isScanning}
           storageMessage={storageMessage}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => {
+            enterImmersiveFullscreen();
+            setSettingsOpen(false);
+          }}
           onUpdateAlarms={handleUpdateAlarms}
           onUpdateSettings={handleUpdateSettings}
           onPickDirectory={handlePickDirectory}

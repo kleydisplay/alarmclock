@@ -187,31 +187,31 @@ export const VideoAlarmOverlay: React.FC<VideoAlarmOverlayProps> = ({
         />
       )}
 
-      {/* Measured contrast scrim so time and buttons remain crisp over bright frames */}
+      {/* Subtle contrast scrim so video stays vivid while keeping text legible */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/65"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/20"
       />
 
-      {/* Top Time & Alarm Info */}
-      <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center sm:pt-14">
+      {/* Top Time & Alarm Info (translucent over video) */}
+      <div className="relative z-10 flex flex-col items-center px-6 pt-10 text-center opacity-85 sm:pt-14">
         <div className="flex items-baseline gap-2">
-          <span className="font-clock text-[clamp(4rem,14vw,7.5rem)] font-bold leading-none tracking-tight text-white drop-shadow">
+          <span className="font-clock text-[clamp(4rem,14vw,7.5rem)] font-bold leading-none tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)]">
             {main}
           </span>
           {meridiem && (
-            <span className="font-clock text-2xl font-semibold text-zinc-200 sm:text-3xl">
+            <span className="font-clock text-2xl font-semibold text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-3xl">
               {meridiem}
             </span>
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm font-medium text-zinc-200 sm:text-base">
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm font-medium text-white/90 drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)] sm:text-base">
           <span>{ringing.alarm.label || 'Alarm'}</span>
           {ringing.video && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="max-w-[240px] truncate text-zinc-300">{ringing.video.name}</span>
+              <span className="max-w-[240px] truncate text-white/80">{ringing.video.name}</span>
             </>
           )}
           {ringing.isTest && (
@@ -226,7 +226,7 @@ export const VideoAlarmOverlay: React.FC<VideoAlarmOverlayProps> = ({
           <button
             type="button"
             onClick={handleUnmuteTap}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-400/60 bg-black/70 px-4 py-2 text-sm font-medium text-amber-300 backdrop-blur-md hover:bg-black/85"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-400/55 bg-black/15 px-4 py-2 text-sm font-medium text-amber-200 backdrop-blur-[2px] hover:bg-black/30"
           >
             <Volume2 className="h-4 w-4" />
             <span>Tap to Unmute Video Audio</span>
@@ -234,22 +234,22 @@ export const VideoAlarmOverlay: React.FC<VideoAlarmOverlayProps> = ({
         )}
       </div>
 
-      {/* Bottom Natural Thumb-Zone Controls */}
+      {/* Bottom Natural Thumb-Zone Controls (85% transparent fill over video) */}
       <div className="relative z-10 mx-auto w-full max-w-2xl px-5 pb-8 sm:pb-12">
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           <button
             type="button"
             onClick={onSnooze}
-            className="inline-flex min-h-[64px] items-center justify-center gap-2.5 rounded-2xl border border-white/25 bg-zinc-900/85 px-6 py-4 text-lg font-semibold text-zinc-100 backdrop-blur-md transition-transform hover:bg-zinc-800/90 active:scale-[0.98]"
+            className="inline-flex min-h-[64px] items-center justify-center gap-2.5 rounded-2xl border border-white/35 bg-black/15 px-6 py-4 text-lg font-semibold text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] backdrop-blur-[2px] transition-transform hover:bg-black/30 active:scale-[0.98]"
           >
-            <Clock className="h-5 w-5 text-amber-400" />
+            <Clock className="h-5 w-5 text-amber-300" />
             <span>Snooze · {ringing.alarm.snoozeMinutes} min</span>
           </button>
 
           <button
             type="button"
             onClick={onStop}
-            className="inline-flex min-h-[64px] items-center justify-center gap-2.5 rounded-2xl bg-amber-500 px-6 py-4 text-lg font-bold text-zinc-950 transition-transform hover:bg-amber-400 active:scale-[0.98]"
+            className="inline-flex min-h-[64px] items-center justify-center gap-2.5 rounded-2xl border border-amber-400/60 bg-amber-500/15 px-6 py-4 text-lg font-bold text-amber-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] backdrop-blur-[2px] transition-transform hover:bg-amber-500/30 active:scale-[0.98]"
           >
             <AlarmClockOff className="h-5 w-5" />
             <span>Stop Alarm</span>

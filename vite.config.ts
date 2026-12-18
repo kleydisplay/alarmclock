@@ -20,7 +20,7 @@ export default defineConfig(() => {
           description: 'Dedicated nightstand launcher and full-screen video alarm clock powered by local and microSD storage.',
           theme_color: '#050506',
           background_color: '#050506',
-          display: 'standalone',
+          display: 'fullscreen',
           orientation: 'any',
           start_url: '/',
           scope: '/',

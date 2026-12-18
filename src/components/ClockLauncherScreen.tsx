@@ -237,7 +237,7 @@ export const ClockLauncherScreen: React.FC<ClockLauncherScreenProps> = ({
           onOpenSettings();
         }
       }}
-      className="relative flex min-h-dvh w-full cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#030304] select-none focus:outline-none"
+      className="fixed inset-0 flex h-dvh w-screen cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#030304] select-none focus:outline-none"
     >
       {/* Hidden off-screen 100px reference for exact 85% viewport fitting */}
       <div
