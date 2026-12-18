@@ -1,0 +1,6 @@
+{
+  "name": "NightWatch Video Alarm",
+  "description": "Dedicated nightstand launcher and full-screen video alarm clock powered by local and microSD storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
